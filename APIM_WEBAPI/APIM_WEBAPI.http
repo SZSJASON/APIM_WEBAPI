@@ -1,0 +1,6 @@
+@APIM_WEBAPI_HostAddress = http://localhost:5183
+
+GET {{APIM_WEBAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

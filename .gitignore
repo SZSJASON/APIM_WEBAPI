@@ -1,0 +1,52 @@
+## Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+[Aa]rtifacts/
+[Tt]est[Rr]esults/
+
+## Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vspscc
+*.vssscc
+
+## Rider / ReSharper
+.idea/
+*.sln.iml
+_ReSharper*/
+*.[Rr]e[Ss]harper
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+## Local settings, logs and coverage
+*.DotSettings.user
+appsettings.*.local.json
+secrets.json
+*.log
+*.tmp
+*.temp
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+
+## OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+## Certificates and secrets
+*.pfx
+*.p12
+*.key
+*.pem
