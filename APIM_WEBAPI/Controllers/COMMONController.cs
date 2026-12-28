@@ -21,7 +21,7 @@ namespace APIM_WEBAPI.Controllers
         private readonly COMMONModel Gv_cqModel = new COMMONModel();
 
         // JWT 的金鑰
-        private const string Gv_SEC_KEY = "SLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEYSLAWEB_KEY";
+        private const string Gv_SEC_KEY = "APIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEY";
 
         // Cookie 安全性設定
         private readonly bool Gv_Secure;
@@ -45,7 +45,7 @@ namespace APIM_WEBAPI.Controllers
         }
         #endregion
 
-        #region 登入與 JWT 相關 Action
+        #region APIM人員管理
         /// <summary>
         /// 【測試用 - 驗證 JWT】
         /// </summary>
@@ -103,6 +103,63 @@ namespace APIM_WEBAPI.Controllers
             catch (Exception ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// 【取得後台人員資訊】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_ADMINS_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_ADMINS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入後台人員資訊】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_ADMINS_DATA([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_ADMINS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改後台人員資訊】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_ADMINS_DATA([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_ADMINS_DATA_INFO(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
             }
         }
 
@@ -228,9 +285,7 @@ namespace APIM_WEBAPI.Controllers
                 return StatusCode(500, new { IsValid = false, Message = "登出失敗：" + ex.Message });
             }
         }
-        #endregion
 
-        #region 私有共用輔助方法 (精簡重複的 JWT 產生與驗證邏輯)
         /// <summary>
         /// 【產生JWT Token】
         /// </summary>
@@ -295,6 +350,122 @@ namespace APIM_WEBAPI.Controllers
                 SameSite = Gv_SameSite,
                 Expires = expires
             });
+        }
+        #endregion
+
+        #region MCP廠商管理
+        /// <summary>
+        /// 【取得MCP廠商主檔資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_PROVIDERS([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_PROVIDERS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入MCP廠商主檔資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_PROVIDERS([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_PROVIDERS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改MCP廠商主檔資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_PROVIDERS([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_PROVIDERS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【取得MCP廠商明細檔金鑰資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_PROVIDERS_KEYS([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_PROVIDERS_KEYS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入MCP廠商明細檔金鑰資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_PROVIDERS_KEYS([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_PROVIDERS_KEYS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改MCP廠商明細檔金鑰資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_PROVIDERS_KEYS([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_PROVIDERS_KEYS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
         }
         #endregion
     }

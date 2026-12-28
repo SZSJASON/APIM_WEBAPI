@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace APIM_WEBAPI.Models
 {
@@ -14,7 +16,7 @@ namespace APIM_WEBAPI.Models
         }
         #endregion
 
-        #region 登入相關
+        #region APIM人員管理
         /// <summary>
         /// 【取得登入資訊】
         /// </summary>
@@ -59,6 +61,321 @@ namespace APIM_WEBAPI.Models
                                    AND A.EMPNO='{param.EMPNO}'";
             return Lv_sSQL;
         }
+
+        /// <summary>
+        /// 【取得後台人員資訊】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_ADMINS_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_ADMINS_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_ADMINS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.EMPNO,
+                                       B.NAME,
+                                       A.STATUS,
+                                       A.CREATION_DATE,
+                                       CONCAT(A.CREATED_BY, '(', C.NAME, ')') AS CREATED_BY,
+                                       A.LAST_UPDATE_DATE,
+                                       CONCAT(A.LAST_UPDATED_BY, '(', D.NAME, ')') AS LAST_UPDATED_BY
+                                  FROM APIM.APIM_ADMINS A
+                                  JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.EMPNO = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
+                                    ON A.CREATED_BY = C.EMPNO
+                                   AND C.ORG_ID = {Gv_sORG_ID}
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL D
+                                    ON A.CREATED_BY = D.EMPNO
+                                   AND D.ORG_ID = {Gv_sORG_ID}";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入後台人員資訊】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_INSERT_ADMINS_DATA(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.EMPNO))
+            {
+                throw new Exception("人員工號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_ADMINS_DATA_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_INSERT_ADMINS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_ADMINS
+                                (EMPNO, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                VALUES ('{param.EMPNO}', '{param.STATUS}', SYSDATE(), '{param.LAST_UPDATED_BY}', SYSDATE(), '{param.LAST_UPDATED_BY}')";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改後台人員資訊】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_ADMINS_DATA_INFO(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.EMPNO))
+            {
+                throw new Exception("人員工號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_ADMINS_DATA_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_ADMINS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_ADMINS
+                                   SET STATUS = '{param.STATUS}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE EMPNO = '{param.EMPNO}'";
+            return Lv_sSQL;
+        }
+        #endregion
+
+        #region MCP廠商管理
+        /// <summary>
+        /// 【取得MCP廠商主檔資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_PROVIDERS_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_PROVIDERS_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_PROVIDERS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.PROVIDER_CODE,
+                                       A.PROVIDER_NAME,
+                                       A.CONTACT_EMAIL,
+                                       A.STATUS,
+                                       A.CREATION_DATE,
+                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       A.LAST_UPDATE_DATE,
+                                       CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
+                                  FROM APIM.APIM_PROVIDERS A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.CREATED_BY = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
+                                    ON A.CREATED_BY = C.EMPNO
+                                   AND C.ORG_ID = {Gv_sORG_ID}";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入MCP廠商主檔資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_INSERT_PROVIDERS_DATA(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PROVIDER_NAME))
+            {
+                throw new Exception("廠商名稱不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_PROVIDERS_DATA_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_INSERT_PROVIDERS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_PROVIDERS
+                                (PROVIDER_CODE, PROVIDER_NAME, CONTACT_EMAIL, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                SELECT CONCAT('VC', LPAD(IFNULL(SUBSTR(MAX(PROVIDER_CODE), 3) + 1, 1), 3, '0')) AS SEQ, 
+                                       '{param.PROVIDER_NAME}',
+                                       '{param.CONTACT_EMAIL}',
+                                       '{param.STATUS}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}'
+                                  FROM APIM.APIM_PROVIDERS";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改MCP廠商主檔資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_PROVIDERS_DATA(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PROVIDER_CODE))
+            {
+                throw new Exception("廠商代碼不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_PROVIDERS_DATA_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_PROVIDERS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_PROVIDERS
+                                   SET PROVIDER_NAME = '{param.PROVIDER_NAME}',
+                                       CONTACT_EMAIL = '{param.CONTACT_EMAIL}',
+                                       STATUS = '{param.STATUS}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE PROVIDER_CODE = '{param.PROVIDER_CODE}'";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【取得MCP廠商明細檔金鑰資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_PROVIDERS_KEYS_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_PROVIDERS_KEYS_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_PROVIDERS_KEYS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.KEY_ID,
+                                       A.KEY_NAME,
+                                       A.API_KEY_PREFIX,
+                                       A.RATE_LIMIT_PER_MIN,
+                                       A.STATUS,
+                                       A.CREATION_DATE,
+                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       A.LAST_UPDATE_DATE,
+                                       CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
+                                  FROM APIM.APIM_API_KEYS A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.CREATED_BY = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
+                                    ON A.CREATED_BY = C.EMPNO
+                                   AND C.ORG_ID = {Gv_sORG_ID}
+                                 WHERE A.PROVIDER_CODE = '{param.PROVIDER_CODE}'";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入MCP廠商明細檔金鑰資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        public string Pbc_INSERT_PROVIDERS_KEYS_DATA(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PROVIDER_CODE))
+            {
+                throw new Exception("廠商代碼不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.KEY_NAME))
+            {
+                throw new Exception("金鑰名稱不可為空值，請重新確認！");
+            }
+
+            //產生完整明碼金鑰、前16碼前綴、以及 SHA-256 雜湊指紋
+            var (Lv_sRawKey, Lv_sPrefix, Lv_sHash) = GenerateNewApiKey();
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_PROVIDERS_KEYS_DATA_SQL(param, Lv_sPrefix, Lv_sHash);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRawKey;
+        }
+        public string Pbc_INSERT_PROVIDERS_KEYS_DATA_SQL(input_Param param, string prefix, string hash)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_API_KEYS 
+                                (PROVIDER_CODE, KEY_NAME, API_KEY_PREFIX, API_KEY_HASH, RATE_LIMIT_PER_MIN, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                VALUES ('{param.PROVIDER_CODE}', '{param.KEY_NAME}', '{prefix}', '{hash}', {param.RATE_LIMIT_PER_MIN}, 'ACTIVE', SYSDATE(), '{param.LAST_UPDATED_BY}', SYSDATE(), '{param.LAST_UPDATED_BY}')";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【產生完整明碼金鑰、前16碼前綴、以及 SHA-256 雜湊指紋】
+        /// </summary>
+        /// <returns></returns>
+        public (string RawKey, string Prefix, string Hash) GenerateNewApiKey()
+        {
+            // 產生 32 碼安全隨機字串 + 前綴 = 41 碼完整明碼
+            string Lv_randomPart = RandomNumberGenerator.GetHexString(32, lowercase: true);
+            string Lv_rawKey = $"mcp_live_{Lv_randomPart}";
+            string Lv_prefix = Lv_rawKey[..16];
+            string hash = ComputeSha256Hash(Lv_rawKey);
+
+            return (Lv_rawKey, Lv_prefix, hash);
+        }
+        public string ComputeSha256Hash(string rawKey)
+        {
+            byte[] Lv_hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));
+            return Convert.ToHexStringLower(Lv_hashBytes);
+        }
+
+        /// <summary>
+        /// 【修改MCP廠商明細檔金鑰資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_PROVIDERS_KEYS_DATA(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PROVIDER_CODE))
+            {
+                throw new Exception("廠商代碼不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.KEY_ID))
+            {
+                throw new Exception("廠商金鑰編號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_PROVIDERS_KEYS_DATA_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_PROVIDERS_KEYS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_API_KEYS
+                                   SET KEY_NAME = '{param.KEY_NAME}',
+                                       RATE_LIMIT_PER_MIN = {param.RATE_LIMIT_PER_MIN},
+                                       STATUS = '{param.STATUS}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE PROVIDER_CODE = '{param.PROVIDER_CODE}'
+                                   AND KEY_ID = '{param.KEY_ID}'";
+            return Lv_sSQL;
+        }
         #endregion
 
         #region 參數
@@ -67,9 +384,19 @@ namespace APIM_WEBAPI.Models
         /// </summary>
         public class input_Param
         {
+            public int PAGEINDEX { get; set; } = 1;             //頁碼
+            public int ROWNUM { get; set; } = 0;                //每頁數量
             public string EMPNO { get; set; } = "";             //帳號 (員工工號)
             public string PWD { get; set; } = "";               //ERP密碼
             public string LOGIN_FM { get; set; } = "";          //是否為網頁登入
+            public string PROVIDER_CODE { get; set; } = "";     //廠商代碼
+            public string PROVIDER_NAME { get; set; } = "";     //廠商名稱
+            public string CONTACT_EMAIL { get; set; } = "";     //廠商聯絡信箱
+            public string STATUS { get; set; } = "";            //狀態
+            public int RATE_LIMIT_PER_MIN { get; set; } = 60;   //廠商金鑰每分鐘限制次數
+            public string KEY_ID { get; set; } = "";            //廠商金鑰編號
+            public string KEY_NAME { get; set; } = "";          //廠商金鑰名稱
+            public string LAST_UPDATED_BY { get; set; } = "";   //最後修改人員
         }
 
         /// <summary>
