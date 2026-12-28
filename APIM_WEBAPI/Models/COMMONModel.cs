@@ -272,14 +272,14 @@ namespace APIM_WEBAPI.Models
         {
             string Lv_sSQL = $@"SELECT A.KEY_ID,
                                        A.KEY_NAME,
-                                       A.API_KEY_PREFIX,
+                                       A.KEY_PREFIX,
                                        A.RATE_LIMIT_PER_MIN,
                                        A.STATUS,
                                        A.CREATION_DATE,
                                        CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
-                                  FROM APIM.APIM_API_KEYS A
+                                  FROM APIM.APIM_PROVIDERS_KEYS A
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
                                     ON A.CREATED_BY = B.EMPNO
                                    AND B.ORG_ID = {Gv_sORG_ID}
@@ -317,8 +317,8 @@ namespace APIM_WEBAPI.Models
         }
         public string Pbc_INSERT_PROVIDERS_KEYS_DATA_SQL(input_Param param, string prefix, string hash)
         {
-            string Lv_sSQL = $@"INSERT INTO APIM.APIM_API_KEYS 
-                                (PROVIDER_CODE, KEY_NAME, API_KEY_PREFIX, API_KEY_HASH, RATE_LIMIT_PER_MIN, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_PROVIDERS_KEYS 
+                                (PROVIDER_CODE, KEY_NAME, KEY_PREFIX, KEY_HASH, RATE_LIMIT_PER_MIN, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
                                 VALUES ('{param.PROVIDER_CODE}', '{param.KEY_NAME}', '{prefix}', '{hash}', {param.RATE_LIMIT_PER_MIN}, 'ACTIVE', SYSDATE(), '{param.LAST_UPDATED_BY}', SYSDATE(), '{param.LAST_UPDATED_BY}')";
             return Lv_sSQL;
         }
@@ -366,7 +366,7 @@ namespace APIM_WEBAPI.Models
         }
         public string Pbc_UPDATE_PROVIDERS_KEYS_DATA_SQL(input_Param param)
         {
-            string Lv_sSQL = $@"UPDATE APIM.APIM_API_KEYS
+            string Lv_sSQL = $@"UPDATE APIM.APIM_PROVIDERS_KEYS
                                    SET KEY_NAME = '{param.KEY_NAME}',
                                        RATE_LIMIT_PER_MIN = {param.RATE_LIMIT_PER_MIN},
                                        STATUS = '{param.STATUS}',
@@ -374,6 +374,111 @@ namespace APIM_WEBAPI.Models
                                        LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
                                  WHERE PROVIDER_CODE = '{param.PROVIDER_CODE}'
                                    AND KEY_ID = '{param.KEY_ID}'";
+            return Lv_sSQL;
+        }
+        #endregion
+
+        #region 內部WEBAPI管理
+        /// <summary>
+        /// 【取得內部WEBAPI資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_WEBAPI_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_WEBAPI_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_WEBAPI_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.API_CODE,
+                                       A.API_NAME,
+                                       A.TARGET_URL,
+                                       A.HTTP_METHOD,
+                                       A.RATE_LIMIT_PER_MIN,
+                                       A.STATUS,
+                                       A.CREATION_DATE,
+                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       A.LAST_UPDATE_DATE,
+                                       CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
+                                  FROM APIM.APIM_WEB_APIS A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.CREATED_BY = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
+                                    ON A.CREATED_BY = C.EMPNO
+                                   AND C.ORG_ID = {Gv_sORG_ID}";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入內部WEBAPI資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_INSERT_WEBAPI(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.API_CODE))
+            {
+                throw new Exception("API代號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_WEBAPI_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_INSERT_WEBAPI_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_WEB_APIS
+                                (API_CODE, API_NAME, TARGET_URL, HTTP_METHOD, RATE_LIMIT_PER_MIN, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                VALUES('{param.API_CODE}', 
+                                       '{param.API_NAME}',
+                                       '{param.TARGET_URL}',
+                                       '{param.HTTP_METHOD}',
+                                       '{param.RATE_LIMIT_PER_MIN}',
+                                       '{param.STATUS}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}')";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改內部WEBAPI資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_WEBAPI(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.API_CODE))
+            {
+                throw new Exception("API代號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_WEBAPI_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_WEBAPI_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_WEB_APIS
+                                   SET API_NAME = '{param.API_NAME}',
+                                       TARGET_URL = '{param.TARGET_URL}',
+                                       HTTP_METHOD = '{param.HTTP_METHOD}',
+                                       RATE_LIMIT_PER_MIN = {param.RATE_LIMIT_PER_MIN},
+                                       STATUS = '{param.STATUS}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE API_CODE = '{param.API_CODE}'";
             return Lv_sSQL;
         }
         #endregion
@@ -397,6 +502,10 @@ namespace APIM_WEBAPI.Models
             public string KEY_ID { get; set; } = "";            //廠商金鑰編號
             public string KEY_NAME { get; set; } = "";          //廠商金鑰名稱
             public string LAST_UPDATED_BY { get; set; } = "";   //最後修改人員
+            public string API_CODE { get; set; } = "";          //對外統一API代號
+            public string API_NAME { get; set; } = "";          //API中文名稱
+            public string TARGET_URL { get; set; } = "";        //公司內部實際完整WebAPI網址
+            public string HTTP_METHOD { get; set; } = "";       //請求方法 (GET, POST)
         }
 
         /// <summary>
