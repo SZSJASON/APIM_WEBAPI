@@ -526,6 +526,120 @@ namespace APIM_WEBAPI.Controllers
                 return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
             }
         }
+
+        /// <summary>
+        /// 【取得內部WEBAPI人員權限資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_WEBAPI_PERMISSION_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_WEBAPI_PERMISSION_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入內部WEBAPI人員權限資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_WEBAPI_PERMISSION([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_WEBAPI_PERMISSION(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改內部WEBAPI人員權限資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_WEBAPI_PERMISSION([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_WEBAPI_PERMISSION(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【取得內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_WEBAPI_FILTER_RULES_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_WEBAPI_FILTER_RULES_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_WEBAPI_FILTER_RULES([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_FILTER_RULES(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_WEBAPI_FILTER_RULES([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_FILTER_RULES(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
         #endregion
     }
 }

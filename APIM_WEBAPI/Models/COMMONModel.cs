@@ -111,6 +111,10 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("人員工號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
             //開始寫入資料
             string Lv_sSQL = Pbc_INSERT_ADMINS_DATA_SQL(param);
@@ -201,6 +205,10 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("廠商名稱不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
             //開始寫入資料
             string Lv_sSQL = Pbc_INSERT_PROVIDERS_DATA_SQL(param);
@@ -251,6 +259,8 @@ namespace APIM_WEBAPI.Models
                                  WHERE PROVIDER_CODE = '{param.PROVIDER_CODE}'";
             return Lv_sSQL;
         }
+
+        //////////////////////////////////////////////////////////////////////////
 
         /// <summary>
         /// 【取得MCP廠商明細檔金鑰資料】
@@ -306,6 +316,10 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("金鑰名稱不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
             //產生完整明碼金鑰、前16碼前綴、以及 SHA-256 雜湊指紋
             var (Lv_sRawKey, Lv_sPrefix, Lv_sHash) = GenerateNewApiKey();
@@ -321,26 +335,6 @@ namespace APIM_WEBAPI.Models
                                 (PROVIDER_CODE, KEY_NAME, KEY_PREFIX, KEY_HASH, RATE_LIMIT_PER_MIN, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
                                 VALUES ('{param.PROVIDER_CODE}', '{param.KEY_NAME}', '{prefix}', '{hash}', {param.RATE_LIMIT_PER_MIN}, 'ACTIVE', SYSDATE(), '{param.LAST_UPDATED_BY}', SYSDATE(), '{param.LAST_UPDATED_BY}')";
             return Lv_sSQL;
-        }
-
-        /// <summary>
-        /// 【產生完整明碼金鑰、前16碼前綴、以及 SHA-256 雜湊指紋】
-        /// </summary>
-        /// <returns></returns>
-        public (string RawKey, string Prefix, string Hash) GenerateNewApiKey()
-        {
-            // 產生 32 碼安全隨機字串 + 前綴 = 41 碼完整明碼
-            string Lv_randomPart = RandomNumberGenerator.GetHexString(32, lowercase: true);
-            string Lv_rawKey = $"mcp_live_{Lv_randomPart}";
-            string Lv_prefix = Lv_rawKey[..16];
-            string hash = ComputeSha256Hash(Lv_rawKey);
-
-            return (Lv_rawKey, Lv_prefix, hash);
-        }
-        public string ComputeSha256Hash(string rawKey)
-        {
-            byte[] Lv_hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));
-            return Convert.ToHexStringLower(Lv_hashBytes);
         }
 
         /// <summary>
@@ -375,6 +369,26 @@ namespace APIM_WEBAPI.Models
                                  WHERE PROVIDER_CODE = '{param.PROVIDER_CODE}'
                                    AND KEY_ID = '{param.KEY_ID}'";
             return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【產生完整明碼金鑰、前16碼前綴、以及 SHA-256 雜湊指紋】
+        /// </summary>
+        /// <returns></returns>
+        public (string RawKey, string Prefix, string Hash) GenerateNewApiKey()
+        {
+            // 產生 32 碼安全隨機字串 + 前綴 = 41 碼完整明碼
+            string Lv_randomPart = RandomNumberGenerator.GetHexString(32, lowercase: true);
+            string Lv_rawKey = $"mcp_live_{Lv_randomPart}";
+            string Lv_prefix = Lv_rawKey[..16];
+            string hash = ComputeSha256Hash(Lv_rawKey);
+
+            return (Lv_rawKey, Lv_prefix, hash);
+        }
+        public string ComputeSha256Hash(string rawKey)
+        {
+            byte[] Lv_hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));
+            return Convert.ToHexStringLower(Lv_hashBytes);
         }
         #endregion
 
@@ -427,6 +441,10 @@ namespace APIM_WEBAPI.Models
             if (string.IsNullOrEmpty(param.API_CODE))
             {
                 throw new Exception("API代號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
             }
 
             //開始寫入資料
@@ -481,6 +499,213 @@ namespace APIM_WEBAPI.Models
                                  WHERE API_CODE = '{param.API_CODE}'";
             return Lv_sSQL;
         }
+
+        //////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// 【取得內部WEBAPI人員權限資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_WEBAPI_PERMISSION_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_WEBAPI_PERMISSION_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_WEBAPI_PERMISSION_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.EMPNO,
+                                       B.NAME,
+                                       A.STATUS
+                                  FROM APIM.APIM_USER_API_PERMISSIONS A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.EMPNO = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入內部WEBAPI人員權限資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_INSERT_WEBAPI_PERMISSION(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.EMPNO))
+            {
+                throw new Exception("員工工號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.API_CODE))
+            {
+                throw new Exception("API代號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_WEBAPI_PERMISSION_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_INSERT_WEBAPI_PERMISSION_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_USER_API_PERMISSIONS
+                                (EMPNO, API_CODE, STATUS, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                VALUES('{param.EMPNO}', 
+                                       '{param.API_CODE}',
+                                       '{param.STATUS}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}')";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改內部WEBAPI人員權限資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_WEBAPI_PERMISSION(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.API_CODE))
+            {
+                throw new Exception("API代號不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_WEBAPI_PERMISSION_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_WEBAPI_PERMISSION_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_USER_API_PERMISSIONS
+                                   SET STATUS = '{param.STATUS}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE API_CODE = '{param.API_CODE}'
+                                   AND EMPNO = '{param.EMPNO}'";
+            return Lv_sSQL;
+        }
+
+        //////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// 【取得內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_WEBAPI_FILTER_RULES_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_WEBAPI_FILTER_RULES_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_WEBAPI_FILTER_RULES_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT PERM_ID, RULE_GROUP, PARAM_KEY, PARAM_VALUE
+                                  FROM APIM.APIM_USER_API_FILTER_RULES";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【寫入內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_INSERT_FILTER_RULES(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PERM_ID))
+            {
+                throw new Exception("關聯主表不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.RULE_GROUP))
+            {
+                throw new Exception("條件群組編號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_KEY))
+            {
+                throw new Exception("WebAPI參數名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_VALUE))
+            {
+                throw new Exception("允許的參數值不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_INSERT_WEBAPI_PERMISSION_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_INSERT_FILTER_RULES_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"INSERT INTO APIM.APIM_USER_API_FILTER_RULES
+                                (PERM_ID, RULE_GROUP, PARAM_KEY, PARAM_VALUE, CREATION_DATE, CREATED_BY, LAST_UPDATE_DATE, LAST_UPDATED_BY)
+                                VALUES('{param.PERM_ID}', 
+                                       '{param.RULE_GROUP}',
+                                       '{param.PARAM_KEY}',
+                                       '{param.PARAM_VALUE}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}',
+                                       SYSDATE(),
+                                       '{param.LAST_UPDATED_BY}')";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_FILTER_RULES(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PERM_ID))
+            {
+                throw new Exception("關聯主表不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.RULE_GROUP))
+            {
+                throw new Exception("條件群組編號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_KEY))
+            {
+                throw new Exception("WebAPI參數名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_VALUE))
+            {
+                throw new Exception("允許的參數值不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            string Lv_sSQL = Pbc_UPDATE_FILTER_RULES_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_FILTER_RULES_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_USER_API_FILTER_RULES
+                                   SET RULE_GROUP = '{param.RULE_GROUP}',
+                                       RULE_GROUP = '{param.PARAM_KEY}',
+                                       RULE_GROUP = '{param.PARAM_VALUE}',
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE PERM_ID = '{param.PERM_ID}'";
+            return Lv_sSQL;
+        }
         #endregion
 
         #region 參數
@@ -506,6 +731,10 @@ namespace APIM_WEBAPI.Models
             public string API_NAME { get; set; } = "";          //API中文名稱
             public string TARGET_URL { get; set; } = "";        //公司內部實際完整WebAPI網址
             public string HTTP_METHOD { get; set; } = "";       //請求方法 (GET, POST)
+            public string PERM_ID { get; set; } = "";           //關聯主表 APIM_USER_API_PERMISSIONS.PERM_ID
+            public string RULE_GROUP { get; set; } = "";        //條件群組編號 (同組內為AND交集，不同組之間為OR聯集)
+            public string PARAM_KEY { get; set; } = "";         //WebAPI參數名稱 (如: PLANT_CODE, LINE_ID, SFCS_MODEL)
+            public string PARAM_VALUE { get; set; } = "";       //允許的參數值 (如: A, 001, SM01)
         }
 
         /// <summary>
