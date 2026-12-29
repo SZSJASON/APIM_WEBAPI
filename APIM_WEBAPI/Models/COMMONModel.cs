@@ -392,7 +392,7 @@ namespace APIM_WEBAPI.Models
         }
         #endregion
 
-        #region 內部WEBAPI管理
+        #region 內部WEBAPI註冊管理
         /// <summary>
         /// 【取得內部WEBAPI資料】
         /// </summary>
@@ -520,13 +520,15 @@ namespace APIM_WEBAPI.Models
         }
         public string Pbc_GET_WEBAPI_PERMISSION_DATA_SQL(input_Param param)
         {
-            string Lv_sSQL = $@"SELECT A.EMPNO,
+            string Lv_sSQL = $@"SELECT A.PERM_ID,
+                                       A.EMPNO,
                                        B.NAME,
                                        A.STATUS
                                   FROM APIM.APIM_USER_API_PERMISSIONS A
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
                                     ON A.EMPNO = B.EMPNO
-                                   AND B.ORG_ID = {Gv_sORG_ID}";
+                                   AND B.ORG_ID = {Gv_sORG_ID}
+                                 WHERE A.API_CODE = '{param.API_CODE}'";
             return Lv_sSQL;
         }
 
@@ -617,8 +619,9 @@ namespace APIM_WEBAPI.Models
         }
         public string Pbc_GET_WEBAPI_FILTER_RULES_DATA_SQL(input_Param param)
         {
-            string Lv_sSQL = $@"SELECT PERM_ID, RULE_GROUP, PARAM_KEY, PARAM_VALUE
-                                  FROM APIM.APIM_USER_API_FILTER_RULES";
+            string Lv_sSQL = $@"SELECT RULE_ID, PERM_ID, RULE_GROUP, PARAM_KEY, PARAM_VALUE
+                                  FROM APIM.APIM_USER_API_FILTER_RULES
+                                 WHERE PERM_ID = '{param.PERM_ID}'";
             return Lv_sSQL;
         }
 
@@ -647,7 +650,7 @@ namespace APIM_WEBAPI.Models
             }
 
             //開始寫入資料
-            string Lv_sSQL = Pbc_INSERT_WEBAPI_PERMISSION_SQL(param);
+            string Lv_sSQL = Pbc_INSERT_FILTER_RULES_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
         }
@@ -691,6 +694,10 @@ namespace APIM_WEBAPI.Models
             }
 
             //開始寫入資料
+            if (string.IsNullOrEmpty(param.RULE_ID))
+            {
+                throw new Exception("規則編號不可為空值，請重新確認！");
+            }
             string Lv_sSQL = Pbc_UPDATE_FILTER_RULES_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -699,11 +706,41 @@ namespace APIM_WEBAPI.Models
         {
             string Lv_sSQL = $@"UPDATE APIM.APIM_USER_API_FILTER_RULES
                                    SET RULE_GROUP = '{param.RULE_GROUP}',
-                                       RULE_GROUP = '{param.PARAM_KEY}',
-                                       RULE_GROUP = '{param.PARAM_VALUE}',
+                                       PARAM_KEY = '{param.PARAM_KEY}',
+                                       PARAM_VALUE = '{param.PARAM_VALUE}',
                                        LAST_UPDATE_DATE = SYSDATE(),
                                        LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
-                                 WHERE PERM_ID = '{param.PERM_ID}'";
+                                 WHERE RULE_ID = '{param.RULE_ID}'
+                                   AND PERM_ID = '{param.PERM_ID}'";
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【刪除內部WEBAPI參數多階層白名單明細表資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_DELETE_FILTER_RULES(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PERM_ID))
+            {
+                throw new Exception("關聯主表不可為空值，請重新確認！");
+            }
+
+            //開始寫入資料
+            if (string.IsNullOrEmpty(param.RULE_ID))
+            {
+                throw new Exception("規則編號不可為空值，請重新確認！");
+            }
+            string Lv_sSQL = Pbc_DELETE_FILTER_RULES_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_DELETE_FILTER_RULES_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"DELETE FROM APIM.APIM_USER_API_FILTER_RULES
+                                 WHERE RULE_ID = '{param.RULE_ID}'
+                                   AND PERM_ID = '{param.PERM_ID}'";
             return Lv_sSQL;
         }
         #endregion
@@ -732,6 +769,7 @@ namespace APIM_WEBAPI.Models
             public string TARGET_URL { get; set; } = "";        //公司內部實際完整WebAPI網址
             public string HTTP_METHOD { get; set; } = "";       //請求方法 (GET, POST)
             public string PERM_ID { get; set; } = "";           //關聯主表 APIM_USER_API_PERMISSIONS.PERM_ID
+            public string RULE_ID { get; set; } = "";           //規則流水號 APIM_USER_API_FILTER_RULES.RULE_ID
             public string RULE_GROUP { get; set; } = "";        //條件群組編號 (同組內為AND交集，不同組之間為OR聯集)
             public string PARAM_KEY { get; set; } = "";         //WebAPI參數名稱 (如: PLANT_CODE, LINE_ID, SFCS_MODEL)
             public string PARAM_VALUE { get; set; } = "";       //允許的參數值 (如: A, 001, SM01)
