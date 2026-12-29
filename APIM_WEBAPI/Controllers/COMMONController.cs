@@ -20,6 +20,12 @@ namespace APIM_WEBAPI.Controllers
         // 取得此 Controller 對應的 Model
         private readonly COMMONModel Gv_cqModel = new COMMONModel();
 
+        // 定義常數，方便管理不同的 Token 適用對象與類型，用來區分「Angular 管理後台」與「AI Agent」的門票
+        private const string AUDIENCE_ADMIN = "APIM_Admin_Portal"; // 專供 Angular 管理後台使用
+        private const string AUDIENCE_AGENT = "MCP_Gateway";       // 專供 AI Agent / MCP Server 查詢使用
+        private const string TYPE_ACCESS = "access";               // 短效期存取權杖
+        private const string TYPE_REFRESH = "refresh";             // 長效期換票權杖
+
         // JWT 的金鑰
         private const string Gv_SEC_KEY = "APIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEY";
 
@@ -59,131 +65,100 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【取得登入資訊】
+        /// 【1. 取得登入資訊並發放 Token】
+        /// 說明：Angular 管理後台與 AI Agent 共用此支登入驗證。
+        /// - 後台呼叫：POST /api/.../API_GET_LOGIN_INFO（Token 寫入 HttpOnly Cookie）
+        /// - Agent 呼叫：POST /api/.../API_GET_LOGIN_INFO?source=agent（Token 以 JSON 回傳）
         /// </summary>
+        /// <param name="param">前端傳入的帳號密碼參數物件</param>
+        /// <returns>登入結果與人員資訊（或 Agent 專用 Token JSON）</returns>
         [HttpPost("[action]")]
         public IActionResult API_GET_LOGIN_INFO([FromBody] input_Param param)
         {
             try
             {
-                //執行Model的方法，驗證登入資訊，並回傳登入人員姓名
+                // 1. 執行 Model 方法，驗證帳號密碼、檢查是否在職，並回傳人員基本資料
                 DataTable Lv_Result = Gv_cqModel.Pbc_GET_LOGIN_INFO(param);
-                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
 
-                //取得工號與姓名
-                string Lv_empNo = (Lv_Result == null || Lv_Result.Rows.Count == 0) ? "" : Lv_Result.Rows[0]["EMPNO"]?.ToString() ?? "";
-                string Lv_empName = (Lv_Result == null || Lv_Result.Rows.Count == 0) ? "" : Lv_Result.Rows[0]["NAME"]?.ToString() ?? "";
-
-                //Claims 是 Token 裡的「身分資訊」
-                var Lv_claims = new[]
+                // 防呆：若查無資料（帳號密碼錯誤、已離職或無權限），直接拒絕並回傳 401，絕不核發 Token
+                if (Lv_Result == null || Lv_Result.Rows.Count == 0)
                 {
-                    new Claim(ClaimTypes.NameIdentifier, Lv_empNo),
-                    new Claim(ClaimTypes.Name, Lv_empName)
-                };
+                    return Unauthorized(new { IsValid = false, Message = "帳號密碼錯誤，或無使用權限！" });
+                }
 
-                //設定 Access Token（存取權杖）與 Refresh Token（更新權杖）的有效期限
-                var Lv_accessExpire = DateTime.UtcNow.AddMinutes(20);
-                var Lv_refreshExpire = DateTime.UtcNow.AddDays(1);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                string Lv_empNo = Lv_Result.Rows[0]["EMPNO"]?.ToString() ?? "";
+                string Lv_empName = Lv_Result.Rows[0]["NAME"]?.ToString() ?? "";
 
-                // 產生 Access Token 與 Refresh Token
-                string Lv_jwt = GenerateJwtToken(Lv_claims, Lv_accessExpire);
-                string Lv_jwtRefresh = GenerateJwtToken(Lv_claims, Lv_refreshExpire);
+                // 2. 判斷登入來源為「AI Agent 查詢」或「Angular 後台管理」（預設為後台）
+                bool Lv_isAgent = Request.Query["source"].ToString().Equals("agent", StringComparison.OrdinalIgnoreCase);
+                string Lv_targetAudience = Lv_isAgent ? AUDIENCE_AGENT : AUDIENCE_ADMIN;
 
-                // 寫入 HttpOnly Cookie
-                SetAuthCookie("AuthToken", Lv_jwt, Lv_accessExpire);
-                SetAuthCookie("RefreshToken", Lv_jwtRefresh, Lv_refreshExpire);
+                // 3. 設定有效期限（Agent 給 1 小時 / 7 天免重複登入；後台維持 20 分鐘 / 1 天）
+                var Lv_accessExpire = Lv_isAgent ? DateTime.UtcNow.AddHours(1) : DateTime.UtcNow.AddMinutes(20);
+                var Lv_refreshExpire = Lv_isAgent ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddDays(1);
 
-                return Ok(new
+                // 4. 簽發 Access Token 與 Refresh Token（寫入對應的 Audience 防止跨系統越權）
+                string Lv_jwt = GenerateJwtToken(Lv_empNo, Lv_empName, Lv_targetAudience, TYPE_ACCESS, Lv_accessExpire);
+                string Lv_jwtRefresh = GenerateJwtToken(Lv_empNo, Lv_empName, Lv_targetAudience, TYPE_REFRESH, Lv_refreshExpire);
+
+                // 5. 依據來源決定憑證交付方式
+                if (Lv_isAgent)
                 {
-                    UserInfo = Lv_json,
-                    Token = Lv_jwt,
-                    RefreshToken = Lv_jwtRefresh
-                });
+                    // AI Agent 模式：回傳符合 OAuth 2.0 規範的 JSON 供 Agent 伺服器保存
+                    return Ok(new
+                    {
+                        IsValid = true,
+                        access_token = Lv_jwt,
+                        refresh_token = Lv_jwtRefresh,
+                        token_type = "Bearer",
+                        expires_in = 3600
+                    });
+                }
+                else
+                {
+                    // Angular 後台模式：寫入 HttpOnly Cookie，且不在 JSON 中回傳明文 Token 避免 XSS 竊取
+                    SetAuthCookie("AuthToken", Lv_jwt, Lv_accessExpire);
+                    SetAuthCookie("RefreshToken", Lv_jwtRefresh, Lv_refreshExpire);
+
+                    return Ok(new
+                    {
+                        IsValid = true,
+                        UserInfo = Lv_json
+                    });
+                }
             }
             catch (Exception ex)
             {
-                return BadRequest(new { message = ex.Message });
+                return BadRequest(new { IsValid = false, Message = ex.Message });
             }
         }
 
         /// <summary>
-        /// 【取得後台人員資訊】
+        /// 【2. 短效期 TOKEN 交接】
+        /// 說明：供 Angular 後台進行初始交接憑證換發正式 Access Token。
         /// </summary>
-        /// <param name="param"></param>
-        /// <returns></returns>
-        [HttpGet]
-        [Route("[action]")]
-        public IActionResult API_GET_ADMINS_DATA([FromQuery] input_Param param)
-        {
-            try
-            {
-                output_Param Lv_Result = Gv_cqModel.Pbc_GET_ADMINS_DATA(param);
-                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
-                return Ok(Lv_json);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
-            }
-        }
-
-        /// <summary>
-        /// 【寫入後台人員資訊】
-        /// </summary>
-        [HttpPost("[action]")]
-        public IActionResult API_INSERT_ADMINS_DATA([FromBody] input_Param param)
-        {
-            try
-            {
-                string Lv_Result = Gv_cqModel.Pbc_INSERT_ADMINS_DATA(param);
-                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
-                return Ok(Lv_json);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
-            }
-        }
-
-        /// <summary>
-        /// 【修改後台人員資訊】
-        /// </summary>
-        [HttpPost("[action]")]
-        public IActionResult API_UPDATE_ADMINS_DATA([FromBody] input_Param param)
-        {
-            try
-            {
-                string Lv_Result = Gv_cqModel.Pbc_UPDATE_ADMINS_DATA_INFO(param);
-                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
-                return Ok(Lv_json);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
-            }
-        }
-
-        /// <summary>
-        /// 【短效期 TOKEN 交接】
-        /// </summary>
+        /// <returns>交接結果狀態</returns>
         [HttpGet("[action]")]
         public IActionResult API_EXCHANGE_TOKEN()
         {
             try
             {
-                //從 Cookie 取出短效期 Token，驗證存不存在
+                // 從 Cookie 取出短效期 Token，驗證是否存在
                 var Lv_shortToken = Request.Cookies["AuthToken"];
                 if (string.IsNullOrEmpty(Lv_shortToken))
                 {
                     return Unauthorized(new { IsValid = false, Message = "交接憑證不存在，請重新登入！" });
                 }
 
-                // 驗證短效期 Token
-                var Lv_principal = ValidateJwtToken(Lv_shortToken);
+                // 驗證後台短效期 Token（嚴格限定必須為 AUDIENCE_ADMIN 且為 access 類型）
+                var Lv_principal = ValidateJwtToken(Lv_shortToken, AUDIENCE_ADMIN, TYPE_ACCESS);
+                string Lv_empNo = Lv_principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+                string Lv_empName = Lv_principal.FindFirst(ClaimTypes.Name)?.Value ?? "";
 
-                // 驗證成功 → 簽發新的正式 Token
+                // 驗證成功 → 簽發新的正式後台 Token
                 var Lv_newExpire = DateTime.UtcNow.AddMinutes(20);
-                var Lv_jwt = GenerateJwtToken(Lv_principal.Claims, Lv_newExpire);
+                var Lv_jwt = GenerateJwtToken(Lv_empNo, Lv_empName, AUDIENCE_ADMIN, TYPE_ACCESS, Lv_newExpire);
 
                 // 存入 HttpOnly Cookie
                 SetAuthCookie("AuthToken", Lv_jwt, Lv_newExpire);
@@ -197,22 +172,24 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【驗證 TOKEN】
+        /// 【3. 驗證 TOKEN（Angular 後台專用）】
+        /// 說明：讀取瀏覽器 HttpOnly Cookie 中的 AuthToken，確認後台管理員登入狀態是否有效。
         /// </summary>
+        /// <returns>驗證狀態與解析出的員工 Claims 資訊</returns>
         [HttpGet("[action]")]
         public IActionResult API_VALIDATE_TOKEN()
         {
             try
             {
-                //從 Cookie 取出 Access Token
+                // 從 Cookie 取出 Access Token
                 var Lv_token = Request.Cookies["AuthToken"];
                 if (string.IsNullOrEmpty(Lv_token))
                 {
                     return Unauthorized(new { IsValid = false, Message = "登入憑證不存在或已過期，請重新登入！" });
                 }
 
-                //依照設定的簽章、金鑰等來驗證
-                var Lv_principal = ValidateJwtToken(Lv_token);
+                // 嚴格限定只有 AUDIENCE_ADMIN（後台管理員門票）才能通過驗證，Agent 門票會直接被擋下
+                var Lv_principal = ValidateJwtToken(Lv_token, AUDIENCE_ADMIN, TYPE_ACCESS);
 
                 return Ok(new
                 {
@@ -233,31 +210,33 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【刷新 TOKEN】
+        /// 【4-A. 刷新 TOKEN（Angular 後台專用 - GET Cookie 模式）】
+        /// 說明：當後台 Access Token 過期時，前端自動呼叫此支 API，利用 Cookie 中的 RefreshToken 換發新票。
         /// </summary>
+        /// <returns>刷新結果狀態</returns>
         [HttpGet("[action]")]
         public IActionResult API_REFRESH_TOKEN()
         {
             try
             {
-                //從 Cookie 取出 Refresh Token
+                // 從 Cookie 取出 Refresh Token
                 var Lv_refreshToken = Request.Cookies["RefreshToken"];
                 if (string.IsNullOrEmpty(Lv_refreshToken))
                 {
                     return Unauthorized(new { IsValid = false, Message = "Refresh Token 不存在，請重新登入！" });
                 }
 
-                //依照設定的簽章、金鑰等來驗證
-                var Lv_principal = ValidateJwtToken(Lv_refreshToken);
+                // 驗證簽章、對象(AUDIENCE_ADMIN) 以及必須是 refresh 類型
+                var Lv_principal = ValidateJwtToken(Lv_refreshToken, AUDIENCE_ADMIN, TYPE_REFRESH);
+                string Lv_empNo = Lv_principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+                string Lv_empName = Lv_principal.FindFirst(ClaimTypes.Name)?.Value ?? "";
 
-                // 驗證成功 → 簽發新的 Access Token
+                // 簽發新的後台 Access Token 並寫回 HttpOnly Cookie
                 var Lv_newExpire = DateTime.UtcNow.AddMinutes(20);
-                var Lv_newJwt = GenerateJwtToken(Lv_principal.Claims, Lv_newExpire);
-
-                // 存入 HttpOnly Cookie
+                var Lv_newJwt = GenerateJwtToken(Lv_empNo, Lv_empName, AUDIENCE_ADMIN, TYPE_ACCESS, Lv_newExpire);
                 SetAuthCookie("AuthToken", Lv_newJwt, Lv_newExpire);
 
-                return Ok(new { IsValid = true, Message = "Access Token 已刷新", Token = Lv_newJwt });
+                return Ok(new { IsValid = true, Message = "Access Token 已刷新" });
             }
             catch
             {
@@ -266,14 +245,53 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【清除 TOKEN】
+        /// 【4-B. 刷新 TOKEN（AI Agent 專用 - POST Body 模式）】
+        /// 說明：當員工在 Agent 的 1 小時門票過期時，Agent 會在背景自動呼叫此支 API 換取新門票，員工無需重新登入。
         /// </summary>
+        /// <param name="request">包含 refresh_token 的請求物件</param>
+        /// <returns>新的 Access Token JSON</returns>
+        [HttpPost("[action]")]
+        public IActionResult API_AGENT_REFRESH_TOKEN([FromBody] RefreshTokenRequest request)
+        {
+            try
+            {
+                if (request == null || string.IsNullOrEmpty(request.RefreshToken))
+                {
+                    return Unauthorized(new { error = "invalid_request", error_description = "缺少 Refresh Token" });
+                }
+
+                // 驗證簽章、對象(AUDIENCE_AGENT) 以及必須是 refresh 類型
+                var Lv_principal = ValidateJwtToken(request.RefreshToken, AUDIENCE_AGENT, TYPE_REFRESH);
+                string Lv_empNo = Lv_principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+                string Lv_empName = Lv_principal.FindFirst(ClaimTypes.Name)?.Value ?? "";
+
+                // 簽發新的 1 小時 Agent Access Token
+                var Lv_newExpire = DateTime.UtcNow.AddHours(1);
+                var Lv_newJwt = GenerateJwtToken(Lv_empNo, Lv_empName, AUDIENCE_AGENT, TYPE_ACCESS, Lv_newExpire);
+
+                return Ok(new
+                {
+                    access_token = Lv_newJwt,
+                    token_type = "Bearer",
+                    expires_in = 3600
+                });
+            }
+            catch
+            {
+                return Unauthorized(new { error = "invalid_grant", error_description = "Refresh Token 已過期或無效，請重新登入！" });
+            }
+        }
+
+        /// <summary>
+        /// 【5. 清除 TOKEN（登出）】
+        /// 說明：將瀏覽器中的 AuthToken 與 RefreshToken Cookie 設為過期以完成登出。
+        /// </summary>
+        /// <returns>登出結果狀態</returns>
         [HttpGet("[action]")]
         public IActionResult API_REMOVE_TOKEN()
         {
             try
             {
-                //清除 HttpOnly Cookie (AuthToken)以及如果有 Refresh Token，也一併清除
                 var Lv_expiredDate = DateTime.UtcNow.AddDays(-1);
                 SetAuthCookie("AuthToken", "", Lv_expiredDate);
                 SetAuthCookie("RefreshToken", "", Lv_expiredDate);
@@ -287,20 +305,32 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【產生JWT Token】
+        /// 【核心共用引擎：產生 JWT Token】
+        /// 說明：統一封裝人員工號、姓名、適用系統(Audience)與權杖類型(access/refresh)，並使用 HmacSha256 簽章。
         /// </summary>
-        /// <param name="claims"></param>
-        /// <param name="expires"></param>
-        /// <returns></returns>
-        private string GenerateJwtToken(IEnumerable<Claim> claims, DateTime expires)
+        /// <param name="empNo">員工工號</param>
+        /// <param name="empName">員工姓名</param>
+        /// <param name="audience">適用對象（APIM_Admin_Portal 或 MCP_Gateway）</param>
+        /// <param name="tokenType">權杖類型（access 或 refresh）</param>
+        /// <param name="expires">過期時間（UTC）</param>
+        /// <returns>簽章後的 JWT 字串</returns>
+        [NonAction]
+        private string GenerateJwtToken(string empNo, string empName, string audience, string tokenType, DateTime expires)
         {
+            var Lv_claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, empNo),
+                new Claim(ClaimTypes.Name, empName),
+                new Claim("token_type", tokenType) // 標記此 Token 為 access 或 refresh，防止混用
+            };
+
             var Lv_key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Gv_SEC_KEY));
             var Lv_creds = new SigningCredentials(Lv_key, SecurityAlgorithms.HmacSha256);
 
             var Lv_token = new JwtSecurityToken(
                 issuer: "APIMWEB",
-                audience: "APIM_WEBAPI",
-                claims: claims,
+                audience: audience, // 寫入適用對象，確保後台與 Agent 門票嚴格隔離
+                claims: Lv_claims,
                 expires: expires,
                 signingCredentials: Lv_creds);
 
@@ -308,13 +338,19 @@ namespace APIM_WEBAPI.Controllers
         }
 
         /// <summary>
-        /// 【驗證JWT Token】
+        /// 【核心共用引擎：驗證 JWT Token】
+        /// 說明：驗證 Token 的簽發者、適用對象、有效期限、數位簽章及權杖類型。
+        /// 注意：加上 [NonAction] 避免被 ASP.NET Core 誤判為對外開放的 HTTP API 路由。
         /// </summary>
-        /// <param name="token"></param>
-        /// <returns></returns>
-        private ClaimsPrincipal ValidateJwtToken(string token)
+        /// <param name="token">待驗證的 JWT 字串</param>
+        /// <param name="expectedAudience">預期的適用對象（APIM_Admin_Portal 或 MCP_Gateway）</param>
+        /// <param name="expectedTokenType">預期的權杖類型（預設為 access）</param>
+        /// <returns>驗證通過後的 ClaimsPrincipal 身分物件</returns>
+        [NonAction]
+        public ClaimsPrincipal ValidateJwtToken(string token, string expectedAudience, string expectedTokenType = TYPE_ACCESS)
         {
             var Lv_key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Gv_SEC_KEY));
+
             var Lv_tokenHandler = new JwtSecurityTokenHandler
             {
                 MapInboundClaims = false // 保持與 Program.cs 一致的 Claim 解析方式
@@ -325,22 +361,32 @@ namespace APIM_WEBAPI.Controllers
                 ValidateIssuer = true,
                 ValidIssuer = "APIMWEB",
                 ValidateAudience = true,
-                ValidAudience = "APIM_WEBAPI",
+                ValidAudience = expectedAudience, // 嚴格比對用途！品保 Token 拿到後台驗證會直接拋出例外擋掉
                 ValidateLifetime = true,
                 IssuerSigningKey = Lv_key,
                 ValidateIssuerSigningKey = true,
                 ClockSkew = TimeSpan.Zero
             };
 
-            return Lv_tokenHandler.ValidateToken(token, Lv_validationParameters, out _);
+            var Lv_principal = Lv_tokenHandler.ValidateToken(token, Lv_validationParameters, out _);
+
+            // 額外防呆：防止拿長效期的 Refresh Token 冒充 Access Token 呼叫業務 API
+            var Lv_typeClaim = Lv_principal.FindFirst("token_type")?.Value;
+            if (Lv_typeClaim != expectedTokenType)
+            {
+                throw new SecurityTokenException("Token 類型錯誤，禁止越權使用！");
+            }
+            return Lv_principal;
         }
 
         /// <summary>
-        /// 【設定Cookie】
+        /// 【設定 HttpOnly Cookie】
+        /// 說明：將 Token 寫入瀏覽器 Cookie，並啟用 HttpOnly 防止前端 JavaScript 讀取。
         /// </summary>
-        /// <param name="cookieName"></param>
-        /// <param name="tokenValue"></param>
-        /// <param name="expires"></param>
+        /// <param name="cookieName">Cookie 名稱</param>
+        /// <param name="tokenValue">Token 值</param>
+        /// <param name="expires">過期時間（UTC）</param>
+        [NonAction]
         private void SetAuthCookie(string cookieName, string tokenValue, DateTime expires)
         {
             Response.Cookies.Append(cookieName, tokenValue, new CookieOptions
@@ -350,6 +396,77 @@ namespace APIM_WEBAPI.Controllers
                 SameSite = Gv_SameSite,
                 Expires = expires
             });
+        }
+
+        /// <summary>
+        /// 【Agent 刷新 Token 請求參數模型】
+        /// </summary>
+        public class RefreshTokenRequest
+        {
+            [JsonProperty("refresh_token")]
+            public string? RefreshToken { get; set; }
+        }
+
+        //////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// 【取得後台人員資訊】
+        /// </summary>
+        /// <param name="param">查詢條件參數</param>
+        /// <returns>後台管理人員清單 JSON</returns>
+        [HttpGet("[action]")]
+        public IActionResult API_GET_ADMINS_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_ADMINS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【寫入後台人員資訊】
+        /// </summary>
+        /// <param name="param">新增管理人員資料</param>
+        /// <returns>執行結果 JSON</returns>
+        [HttpPost("[action]")]
+        public IActionResult API_INSERT_ADMINS_DATA([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_INSERT_ADMINS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改後台人員資訊】
+        /// </summary>
+        /// <param name="param">修改管理人員資料</param>
+        /// <returns>執行結果 JSON</returns>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_ADMINS_DATA([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_ADMINS_DATA_INFO(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
         }
         #endregion
 
