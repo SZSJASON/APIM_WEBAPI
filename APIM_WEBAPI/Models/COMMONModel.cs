@@ -84,7 +84,7 @@ namespace APIM_WEBAPI.Models
                                        B.NAME,
                                        A.STATUS,
                                        A.CREATION_DATE,
-                                       CONCAT(A.CREATED_BY, '(', C.NAME, ')') AS CREATED_BY,
+                                       CONCAT(A.CREATED_BY, ' (', C.NAME, ')') AS CREATED_BY,
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', D.NAME, ')') AS LAST_UPDATED_BY
                                   FROM APIM.APIM_ADMINS A
@@ -181,7 +181,7 @@ namespace APIM_WEBAPI.Models
                                        A.CONTACT_EMAIL,
                                        A.STATUS,
                                        A.CREATION_DATE,
-                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       CONCAT(A.CREATED_BY, ' (', B.NAME, ')') AS CREATED_BY,
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
                                   FROM APIM.APIM_PROVIDERS A
@@ -286,7 +286,7 @@ namespace APIM_WEBAPI.Models
                                        A.RATE_LIMIT_PER_MIN,
                                        A.STATUS,
                                        A.CREATION_DATE,
-                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       CONCAT(A.CREATED_BY, ' (', B.NAME, ')') AS CREATED_BY,
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
                                   FROM APIM.APIM_PROVIDERS_KEYS A
@@ -392,7 +392,7 @@ namespace APIM_WEBAPI.Models
         }
         #endregion
 
-        #region 內部WEBAPI註冊管理
+        #region 內部WEBAPI註冊管理、權限管理
         /// <summary>
         /// 【取得內部WEBAPI資料】
         /// </summary>
@@ -418,7 +418,7 @@ namespace APIM_WEBAPI.Models
                                        A.RATE_LIMIT_PER_MIN,
                                        A.STATUS,
                                        A.CREATION_DATE,
-                                       CONCAT(A.CREATED_BY, '(', B.NAME, ')') AS CREATED_BY,
+                                       CONCAT(A.CREATED_BY, ' (', B.NAME, ')') AS CREATED_BY,
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', C.NAME, ')') AS LAST_UPDATED_BY
                                   FROM APIM.APIM_WEB_APIS A
@@ -745,6 +745,63 @@ namespace APIM_WEBAPI.Models
         }
         #endregion
 
+        #region 操作紀錄
+        /// <summary>
+        /// 【取得操作紀錄資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_CALL_LOGS_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_CALL_LOGS_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_CALL_LOGS_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.CREATION_DATE,
+                                       CONCAT(A.USER_ID, ' (', B.NAME, ')') AS CREATED_BY,
+                                       A.API_CODE,
+                                       A.USER_PROMPT,
+                                       A.HTTP_STATUS,
+                                       A.EXECUTION_TIME_MS,
+                                       A.CLIENT_IP,
+                                       A.TRACE_ID,
+                                       A.PROVIDERS_KEY_ID,
+                                       A.REQUEST_PAYLOAD,
+                                       A.RESPONSE_SUMMARY
+                                  FROM APIM.APIM_API_CALL_LOGS A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.USER_ID = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}";
+
+            //若日期有傳入值，則納入搜尋條件
+            if (!string.IsNullOrEmpty(param.START_DATE) && !string.IsNullOrEmpty(param.END_DATE))
+            {
+                if (param.START_DATE.Contains(" ") || param.END_DATE.Contains(" "))
+                {
+                    Lv_sSQL += " WHERE A.CREATION_DATE BETWEEN STR_TO_DATE('" + param.START_DATE + "','%Y-%m-%d %H%i') AND STR_TO_DATE('" + param.END_DATE + "','%Y-%m-%d %H%i') ";
+                }
+                else
+                {
+                    Lv_sSQL += " WHERE A.CREATION_DATE >= STR_TO_DATE('" + param.START_DATE + "','%Y-%m-%d') AND A.CREATION_DATE < STR_TO_DATE(DATE_FORMAT(DATE_ADD(str_to_date('" + param.END_DATE + "', '%Y-%m-%d'),INTERVAL 1 DAY),'%Y-%m-%d'),'%Y-%m-%d') ";
+                }
+            }
+
+            Lv_sSQL += (string.IsNullOrEmpty(param.USER_ID) ? "" : $" AND A.USER_ID = '{param.USER_ID}' ") +
+                       (string.IsNullOrEmpty(param.API_CODE) ? "" : $" AND A.API_CODE = '{param.API_CODE}'") +
+                       (string.IsNullOrEmpty(param.IS_BLOCKED) ? "" : $" AND A.IS_BLOCKED = '{param.IS_BLOCKED}'") +
+                       (string.IsNullOrEmpty(param.TRACE_ID) ? "" : $" AND A.TRACE_ID = '{param.TRACE_ID}'");
+
+            return Lv_sSQL;
+        }
+        #endregion
+
         #region 參數
         /// <summary>
         /// 【傳入的資料結構】
@@ -764,7 +821,7 @@ namespace APIM_WEBAPI.Models
             public string KEY_ID { get; set; } = "";            //廠商金鑰編號
             public string KEY_NAME { get; set; } = "";          //廠商金鑰名稱
             public string LAST_UPDATED_BY { get; set; } = "";   //最後修改人員
-            public string API_CODE { get; set; } = "";          //對外統一API代號
+            public string? API_CODE { get; set; } = "";         //對外統一API代號
             public string API_NAME { get; set; } = "";          //API中文名稱
             public string TARGET_URL { get; set; } = "";        //公司內部實際完整WebAPI網址
             public string HTTP_METHOD { get; set; } = "";       //請求方法 (GET, POST)
@@ -773,6 +830,11 @@ namespace APIM_WEBAPI.Models
             public string RULE_GROUP { get; set; } = "";        //條件群組編號 (同組內為AND交集，不同組之間為OR聯集)
             public string PARAM_KEY { get; set; } = "";         //WebAPI參數名稱 (如: PLANT_CODE, LINE_ID, SFCS_MODEL)
             public string PARAM_VALUE { get; set; } = "";       //允許的參數值 (如: A, 001, SM01)
+            public string? USER_ID { get; set; } = "";          //實際發問的員工工號或帳號 (由MCP平台傳入)
+            public string? IS_BLOCKED { get; set; } = "";       //是否被APIM規則阻擋 (0:放行, 1:被權限或過濾規則攔截)
+            public string? TRACE_ID { get; set; } = "";         //追蹤碼 (UUID，串聯同一次對話中AI連續呼叫多支API的軌跡)
+            public string? START_DATE { get; set; } = "";       //開始日期
+            public string? END_DATE { get; set; } = "";         //結束日期
         }
 
         /// <summary>

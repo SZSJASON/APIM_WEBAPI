@@ -586,7 +586,7 @@ namespace APIM_WEBAPI.Controllers
         }
         #endregion
 
-        #region 內部WEBAPI註冊管理
+        #region 內部WEBAPI註冊管理、權限管理
         /// <summary>
         /// 【取得內部WEBAPI資料】
         /// </summary>
@@ -767,6 +767,29 @@ namespace APIM_WEBAPI.Controllers
             try
             {
                 string Lv_Result = Gv_cqModel.Pbc_DELETE_FILTER_RULES(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+        #endregion
+
+        #region 操作紀錄
+        /// <summary>
+        /// 【取得操作紀錄資料】
+        /// </summary>
+        /// <param name="param"></param>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_CALL_LOGS_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_CALL_LOGS_DATA(param);
                 string Lv_json = JsonConvert.SerializeObject(Lv_Result);
                 return Ok(Lv_json);
             }
