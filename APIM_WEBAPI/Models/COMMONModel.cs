@@ -88,7 +88,7 @@ namespace APIM_WEBAPI.Models
                                        A.LAST_UPDATE_DATE,
                                        CONCAT(A.LAST_UPDATED_BY, '(', D.NAME, ')') AS LAST_UPDATED_BY
                                   FROM APIM.APIM_ADMINS A
-                                  JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
                                     ON A.EMPNO = B.EMPNO
                                    AND B.ORG_ID = {Gv_sORG_ID}
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
@@ -116,6 +116,17 @@ namespace APIM_WEBAPI.Models
                 throw new Exception("狀態不可為空值，請重新確認！");
             }
 
+            //驗證是否真的有該人員工號
+            string Lv_sSQL_VERIFY = $@"SELECT NAME
+                                         FROM CENTRAL_SJ.PS_EMPLOYEE_ALL
+                                        WHERE ORG_ID = {Gv_sORG_ID}
+                                          AND EMPNO = '{param.EMPNO}'";
+            string Lv_sNAME = GetSingleDATA_WEB_MySQL(Lv_sSQL_VERIFY);
+            if (string.IsNullOrEmpty(Lv_sNAME))
+            {
+                throw new Exception("查無此員工，不得寫入資料！");
+            }
+
             //開始寫入資料
             string Lv_sSQL = Pbc_INSERT_ADMINS_DATA_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
@@ -140,8 +151,23 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("人員工號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
-            //開始寫入資料
+            //驗證是否真的有該人員工號
+            string Lv_sSQL_VERIFY = $@"SELECT NAME
+                                         FROM CENTRAL_SJ.PS_EMPLOYEE_ALL
+                                        WHERE ORG_ID = {Gv_sORG_ID}
+                                          AND EMPNO = '{param.EMPNO}'";
+            string Lv_sNAME = GetSingleDATA_WEB_MySQL(Lv_sSQL_VERIFY);
+            if (string.IsNullOrEmpty(Lv_sNAME))
+            {
+                throw new Exception("查無此員工，無法修改資料！");
+            }
+
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_ADMINS_DATA_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -201,6 +227,10 @@ namespace APIM_WEBAPI.Models
         public string Pbc_INSERT_PROVIDERS_DATA(input_Param param)
         {
             //先進行參數檢核
+            if (string.IsNullOrEmpty(param.PROVIDER_CODE))
+            {
+                throw new Exception("廠商代碼不可為空值，請重新確認！");
+            }
             if (string.IsNullOrEmpty(param.PROVIDER_NAME))
             {
                 throw new Exception("廠商名稱不可為空值，請重新確認！");
@@ -242,8 +272,16 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("廠商代碼不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.PROVIDER_NAME))
+            {
+                throw new Exception("廠商名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
-            //開始寫入資料
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_PROVIDERS_DATA_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -348,12 +386,20 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("廠商代碼不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.KEY_NAME))
+            {
+                throw new Exception("金鑰名稱不可為空值，請重新確認！");
+            }
             if (string.IsNullOrEmpty(param.KEY_ID))
             {
                 throw new Exception("廠商金鑰編號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
-            //開始寫入資料
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_PROVIDERS_KEYS_DATA_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -381,9 +427,9 @@ namespace APIM_WEBAPI.Models
             string Lv_randomPart = RandomNumberGenerator.GetHexString(32, lowercase: true);
             string Lv_rawKey = $"mcp_live_{Lv_randomPart}";
             string Lv_prefix = Lv_rawKey[..16];
-            string hash = ComputeSha256Hash(Lv_rawKey);
+            string Lv_hash = ComputeSha256Hash(Lv_rawKey);
 
-            return (Lv_rawKey, Lv_prefix, hash);
+            return (Lv_rawKey, Lv_prefix, Lv_hash);
         }
         public string ComputeSha256Hash(string rawKey)
         {
@@ -442,6 +488,18 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("API代號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.API_NAME))
+            {
+                throw new Exception("API名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.TARGET_URL))
+            {
+                throw new Exception("API請求位址URL不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.HTTP_METHOD))
+            {
+                throw new Exception("API HTTP 方法不可為空值，請重新確認！");
+            }
             if (string.IsNullOrEmpty(param.STATUS))
             {
                 throw new Exception("狀態不可為空值，請重新確認！");
@@ -480,8 +538,24 @@ namespace APIM_WEBAPI.Models
             {
                 throw new Exception("API代號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.API_NAME))
+            {
+                throw new Exception("API名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.TARGET_URL))
+            {
+                throw new Exception("API請求位址URL不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.HTTP_METHOD))
+            {
+                throw new Exception("API HTTP 方法不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
-            //開始寫入資料
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_WEBAPI_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -578,12 +652,20 @@ namespace APIM_WEBAPI.Models
         public string Pbc_UPDATE_WEBAPI_PERMISSION(input_Param param)
         {
             //先進行參數檢核
+            if (string.IsNullOrEmpty(param.EMPNO))
+            {
+                throw new Exception("員工工號不可為空值，請重新確認！");
+            }
             if (string.IsNullOrEmpty(param.API_CODE))
             {
                 throw new Exception("API代號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.STATUS))
+            {
+                throw new Exception("狀態不可為空值，請重新確認！");
+            }
 
-            //開始寫入資料
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_WEBAPI_PERMISSION_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -676,6 +758,10 @@ namespace APIM_WEBAPI.Models
         public string Pbc_UPDATE_FILTER_RULES(input_Param param)
         {
             //先進行參數檢核
+            if (string.IsNullOrEmpty(param.RULE_ID))
+            {
+                throw new Exception("規則編號不可為空值，請重新確認！");
+            }
             if (string.IsNullOrEmpty(param.PERM_ID))
             {
                 throw new Exception("關聯主表不可為空值，請重新確認！");
@@ -693,11 +779,7 @@ namespace APIM_WEBAPI.Models
                 throw new Exception("允許的參數值不可為空值，請重新確認！");
             }
 
-            //開始寫入資料
-            if (string.IsNullOrEmpty(param.RULE_ID))
-            {
-                throw new Exception("規則編號不可為空值，請重新確認！");
-            }
+            //開始修改資料
             string Lv_sSQL = Pbc_UPDATE_FILTER_RULES_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -722,16 +804,28 @@ namespace APIM_WEBAPI.Models
         public string Pbc_DELETE_FILTER_RULES(input_Param param)
         {
             //先進行參數檢核
-            if (string.IsNullOrEmpty(param.PERM_ID))
-            {
-                throw new Exception("關聯主表不可為空值，請重新確認！");
-            }
-
-            //開始寫入資料
             if (string.IsNullOrEmpty(param.RULE_ID))
             {
                 throw new Exception("規則編號不可為空值，請重新確認！");
             }
+            if (string.IsNullOrEmpty(param.PERM_ID))
+            {
+                throw new Exception("關聯主表不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.RULE_GROUP))
+            {
+                throw new Exception("條件群組編號不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_KEY))
+            {
+                throw new Exception("WebAPI參數名稱不可為空值，請重新確認！");
+            }
+            if (string.IsNullOrEmpty(param.PARAM_VALUE))
+            {
+                throw new Exception("允許的參數值不可為空值，請重新確認！");
+            }
+
+            //開始刪除資料
             string Lv_sSQL = Pbc_DELETE_FILTER_RULES_SQL(param);
             string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
             return Lv_sRESULT;
@@ -740,7 +834,10 @@ namespace APIM_WEBAPI.Models
         {
             string Lv_sSQL = $@"DELETE FROM APIM.APIM_USER_API_FILTER_RULES
                                  WHERE RULE_ID = '{param.RULE_ID}'
-                                   AND PERM_ID = '{param.PERM_ID}'";
+                                   AND PERM_ID = '{param.PERM_ID}'
+                                   AND RULE_GROUP = '{param.RULE_GROUP}'
+                                   AND PARAM_KEY = '{param.PARAM_KEY}'
+                                   AND PARAM_VALUE = '{param.PARAM_VALUE}'";
             return Lv_sSQL;
         }
         #endregion

@@ -528,6 +528,8 @@ namespace APIM_WEBAPI.Controllers
             }
         }
 
+        //////////////////////////////////////////////////////////////////////////
+
         /// <summary>
         /// 【取得MCP廠商明細檔金鑰資料】
         /// </summary>
@@ -644,6 +646,8 @@ namespace APIM_WEBAPI.Controllers
             }
         }
 
+        //////////////////////////////////////////////////////////////////////////
+
         /// <summary>
         /// 【取得內部WEBAPI人員權限資料】
         /// </summary>
@@ -700,6 +704,8 @@ namespace APIM_WEBAPI.Controllers
                 return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
             }
         }
+
+        //////////////////////////////////////////////////////////////////////////
 
         /// <summary>
         /// 【取得內部WEBAPI參數多階層白名單明細表資料】
