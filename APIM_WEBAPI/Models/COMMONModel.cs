@@ -95,7 +95,7 @@ namespace APIM_WEBAPI.Models
                                     ON A.CREATED_BY = C.EMPNO
                                    AND C.ORG_ID = {Gv_sORG_ID}
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL D
-                                    ON A.CREATED_BY = D.EMPNO
+                                    ON A.LAST_UPDATED_BY = D.EMPNO
                                    AND D.ORG_ID = {Gv_sORG_ID}";
             return Lv_sSQL;
         }
@@ -215,7 +215,7 @@ namespace APIM_WEBAPI.Models
                                     ON A.CREATED_BY = B.EMPNO
                                    AND B.ORG_ID = {Gv_sORG_ID}
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
-                                    ON A.CREATED_BY = C.EMPNO
+                                    ON A.LAST_UPDATED_BY = C.EMPNO
                                    AND C.ORG_ID = {Gv_sORG_ID}";
             return Lv_sSQL;
         }
@@ -332,7 +332,7 @@ namespace APIM_WEBAPI.Models
                                     ON A.CREATED_BY = B.EMPNO
                                    AND B.ORG_ID = {Gv_sORG_ID}
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
-                                    ON A.CREATED_BY = C.EMPNO
+                                    ON A.LAST_UPDATED_BY = C.EMPNO
                                    AND C.ORG_ID = {Gv_sORG_ID}
                                  WHERE A.PROVIDER_CODE = '{param.PROVIDER_CODE}'";
             return Lv_sSQL;
@@ -472,7 +472,7 @@ namespace APIM_WEBAPI.Models
                                     ON A.CREATED_BY = B.EMPNO
                                    AND B.ORG_ID = {Gv_sORG_ID}
                                   LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL C
-                                    ON A.CREATED_BY = C.EMPNO
+                                    ON A.LAST_UPDATED_BY = C.EMPNO
                                    AND C.ORG_ID = {Gv_sORG_ID}";
             return Lv_sSQL;
         }
@@ -899,6 +899,74 @@ namespace APIM_WEBAPI.Models
         }
         #endregion
 
+        #region 緊急總開關 (系統全域設定)
+        /// <summary>
+        /// 【取得緊急總開關資料】
+        /// </summary>
+        /// <returns></returns>
+        public output_Param Pbc_GET_SYSTEM_CONFIG_DATA(input_Param param)
+        {
+            output_Param Lv_sRESULT = new output_Param();
+
+            //初始SQL
+            Lv_sRESULT.SQL = Pbc_GET_SYSTEM_CONFIG_DATA_SQL(param);
+
+            //開始取得資料並回傳
+            Lv_sRESULT.DATA = GetData_MySQL(GetFinalSQL_MySQL(param.PAGEINDEX, param.ROWNUM, Lv_sRESULT.SQL));
+
+            return Lv_sRESULT;
+        }
+        public string Pbc_GET_SYSTEM_CONFIG_DATA_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"SELECT A.CONFIG_KEY,
+                                       A.CONFIG_VALUE,
+                                       A.VALUE_TYPE,
+                                       A.CONFIG_GROUP,
+                                       A.DESCRIPTION,
+                                       A.IS_EDITABLE,
+                                       A.LAST_UPDATE_DATE,
+                                       CONCAT(A.LAST_UPDATED_BY, ' (', B.NAME, ')') AS LAST_UPDATED_BY
+                                  FROM APIM.APIM_SYSTEM_CONFIG A
+                                  LEFT JOIN CENTRAL_SJ.PS_EMPLOYEE_ALL B
+                                    ON A.LAST_UPDATED_BY = B.EMPNO
+                                   AND B.ORG_ID = {Gv_sORG_ID}";
+
+            Lv_sSQL += (string.IsNullOrEmpty(param.CONFIG_GROUP) ? "" : $" WHERE CONFIG_GROUP = '{param.CONFIG_GROUP}' ");
+
+            return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【修改緊急總開關資料】
+        /// </summary>
+        /// <returns></returns>
+        public string Pbc_UPDATE_SYSTEM_CONFIG(input_Param param)
+        {
+            //先進行參數檢核
+            if (string.IsNullOrEmpty(param.CONFIG_GROUP))
+            {
+                throw new Exception("參數群組不可為空值，請重新確認！");
+            }
+
+            //開始修改資料
+            string Lv_sSQL = Pbc_UPDATE_SYSTEM_CONFIG_SQL(param);
+            string Lv_sRESULT = EXECSQL_WEB(new string[] { Lv_sSQL });
+            return Lv_sRESULT;
+        }
+        public string Pbc_UPDATE_SYSTEM_CONFIG_SQL(input_Param param)
+        {
+            string Lv_sSQL = $@"UPDATE APIM.APIM_SYSTEM_CONFIG
+                                   SET CONFIG_VALUE = CASE 
+                                                         WHEN CONFIG_KEY = 'AI_GATEWAY_ENABLED' THEN '{param.GATEWAY_ENABLED}'
+                                                         WHEN CONFIG_KEY = 'GATEWAY_MAINTENANCE_MSG' THEN '{param.GATEWAY_MSG}'
+                                                      END,
+                                       LAST_UPDATE_DATE = SYSDATE(),
+                                       LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
+                                 WHERE CONFIG_GROUP IN ('AI_GATEWAY_ENABLED', 'GATEWAY_MAINTENANCE_MSG')";
+            return Lv_sSQL;
+        }
+        #endregion
+
         #region 參數
         /// <summary>
         /// 【傳入的資料結構】
@@ -933,6 +1001,9 @@ namespace APIM_WEBAPI.Models
             public string? START_DATE { get; set; } = "";       //開始日期
             public string? END_DATE { get; set; } = "";         //結束日期
             public string? SOURCE { get; set; }                 //登入時的來源 (agent:AI Agent, admin:內部後台)
+            public string? CONFIG_GROUP { get; set; } = "";     //緊急總開關的群組 (系統全域設定)
+            public string? GATEWAY_ENABLED { get; set; } = "";  //緊急總開關的啟用否 (系統全域設定)
+            public string? GATEWAY_MSG { get; set; } = "";      //緊急總開關的停用訊息 (系統全域設定)
         }
 
         /// <summary>

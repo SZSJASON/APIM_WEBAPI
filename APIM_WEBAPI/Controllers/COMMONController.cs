@@ -461,7 +461,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【寫入後台人員資訊】
         /// </summary>
-        /// <param name="param">新增管理人員資料</param>
         /// <returns>執行結果 JSON</returns>
         [HttpPost("[action]")]
         public IActionResult API_INSERT_ADMINS_DATA([FromBody] input_Param param)
@@ -481,7 +480,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【修改後台人員資訊】
         /// </summary>
-        /// <param name="param">修改管理人員資料</param>
         /// <returns>執行結果 JSON</returns>
         [HttpPost("[action]")]
         public IActionResult API_UPDATE_ADMINS_DATA([FromBody] input_Param param)
@@ -562,7 +560,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【取得MCP廠商明細檔金鑰資料】
         /// </summary>
-        /// <param name="param"></param>
         /// <returns></returns>
         [HttpGet]
         [Route("[action]")]
@@ -621,7 +618,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【取得內部WEBAPI資料】
         /// </summary>
-        /// <param name="param"></param>
         /// <returns></returns>
         [HttpGet]
         [Route("[action]")]
@@ -680,7 +676,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【取得內部WEBAPI人員權限資料】
         /// </summary>
-        /// <param name="param"></param>
         /// <returns></returns>
         [HttpGet]
         [Route("[action]")]
@@ -739,7 +734,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【取得內部WEBAPI參數多階層白名單明細表資料】
         /// </summary>
-        /// <param name="param"></param>
         /// <returns></returns>
         [HttpGet]
         [Route("[action]")]
@@ -816,7 +810,6 @@ namespace APIM_WEBAPI.Controllers
         /// <summary>
         /// 【取得操作紀錄資料】
         /// </summary>
-        /// <param name="param"></param>
         /// <returns></returns>
         [HttpGet]
         [Route("[action]")]
@@ -825,6 +818,47 @@ namespace APIM_WEBAPI.Controllers
             try
             {
                 output_Param Lv_Result = Gv_cqModel.Pbc_GET_CALL_LOGS_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+        #endregion
+
+        #region 緊急總開關 (系統全域設定)
+        /// <summary>
+        /// 【取得緊急總開關資料】
+        /// </summary>
+        /// <returns></returns>
+        [HttpGet]
+        [Route("[action]")]
+        public IActionResult API_GET_SYSTEM_CONFIG_DATA([FromQuery] input_Param param)
+        {
+            try
+            {
+                output_Param Lv_Result = Gv_cqModel.Pbc_GET_SYSTEM_CONFIG_DATA(param);
+                string Lv_json = JsonConvert.SerializeObject(Lv_Result);
+                return Ok(Lv_json);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message }); // 回傳 400 BadRequest，包含錯誤訊息
+            }
+        }
+
+        /// <summary>
+        /// 【修改緊急總開關資料】
+        /// </summary>
+        /// <returns>執行結果 JSON</returns>
+        [HttpPost("[action]")]
+        public IActionResult API_UPDATE_SYSTEM_CONFIG_DATA([FromBody] input_Param param)
+        {
+            try
+            {
+                string Lv_Result = Gv_cqModel.Pbc_UPDATE_SYSTEM_CONFIG(param);
                 string Lv_json = JsonConvert.SerializeObject(Lv_Result);
                 return Ok(Lv_json);
             }
