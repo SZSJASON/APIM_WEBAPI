@@ -943,9 +943,9 @@ namespace APIM_WEBAPI.Models
         public string Pbc_UPDATE_SYSTEM_CONFIG(input_Param param)
         {
             //先進行參數檢核
-            if (string.IsNullOrEmpty(param.CONFIG_GROUP))
+            if (string.IsNullOrEmpty(param.GATEWAY_ENABLED))
             {
-                throw new Exception("參數群組不可為空值，請重新確認！");
+                throw new Exception("開關參數不可為空值，請重新確認！");
             }
 
             //開始修改資料
@@ -962,7 +962,7 @@ namespace APIM_WEBAPI.Models
                                                       END,
                                        LAST_UPDATE_DATE = SYSDATE(),
                                        LAST_UPDATED_BY = '{param.LAST_UPDATED_BY}'
-                                 WHERE CONFIG_GROUP IN ('AI_GATEWAY_ENABLED', 'GATEWAY_MAINTENANCE_MSG')";
+                                 WHERE CONFIG_KEY IN ('AI_GATEWAY_ENABLED', 'GATEWAY_MAINTENANCE_MSG')";
             return Lv_sSQL;
         }
         #endregion
