@@ -932,6 +932,7 @@ namespace APIM_WEBAPI.Models
             public string? TRACE_ID { get; set; } = "";         //追蹤碼 (UUID，串聯同一次對話中AI連續呼叫多支API的軌跡)
             public string? START_DATE { get; set; } = "";       //開始日期
             public string? END_DATE { get; set; } = "";         //結束日期
+            public string? SOURCE { get; set; }                 //登入時的來源 (agent:AI Agent, admin:內部後台)
         }
 
         /// <summary>
