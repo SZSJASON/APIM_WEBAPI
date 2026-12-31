@@ -51,7 +51,7 @@ namespace APIM_WEBAPI.Controllers
         }
         #endregion
 
-        #region 後台人員管理
+        #region JWT相關
         /// <summary>
         /// 【測試用 - 驗證 JWT】
         /// </summary>
@@ -435,9 +435,9 @@ namespace APIM_WEBAPI.Controllers
             [JsonProperty("refresh_token")]
             public string? RefreshToken { get; set; }
         }
+        #endregion
 
-        //////////////////////////////////////////////////////////////////////////
-
+        #region 後台人員管理
         /// <summary>
         /// 【取得後台人員資訊】
         /// </summary>
