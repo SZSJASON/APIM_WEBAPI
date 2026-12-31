@@ -41,7 +41,7 @@ namespace APIM_WEBAPI
             // 註冊 OpenAPI (取代舊版的 AddSwaggerGen)
             builder.Services.AddOpenApi();
 
-            // 設定 JWT 驗證 (從 HttpOnly Cookie 讀取 Token)
+            // 設定 JWT 驗證【同時支援 HttpOnly Cookie(APIM後台) 與 Authorization Bearer Header(AI Agent / MCP)】
             builder.Services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -56,8 +56,17 @@ namespace APIM_WEBAPI
                 {
                     OnMessageReceived = context =>
                     {
-                        // 從 Cookie 讀取 Token
-                        context.Token = context.Request.Cookies["AuthToken"];
+                        // 優先檢查 Header 是否有 Authorization: Bearer <token>（給 AI Agent / MCP 用）
+                        var authHeader = context.Request.Headers["Authorization"].FirstOrDefault();
+                        if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.Token = authHeader.Substring("Bearer ".Length).Trim();
+                        }
+                        // 若 Header 沒有，則嘗試從 Cookie 讀取（給 Angular 管理後台用）
+                        else if (context.Request.Cookies.ContainsKey("AuthToken"))
+                        {
+                            context.Token = context.Request.Cookies["AuthToken"];
+                        }
                         return Task.CompletedTask;
                     }
                 };
@@ -66,14 +75,31 @@ namespace APIM_WEBAPI
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
+                    ValidIssuer = "APIMWEB",
+
+                    // 同時允許「後台」與「MCP閘道」這兩種門票通過基礎驗證
                     ValidateAudience = true,
+                    ValidAudiences = new[] { "APIM_ADMIN_PORTAL", "MCP_GATEWAY" },
+
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = "APIMWEB",
-                    ValidAudience = "APIM_WEBAPI",
-                    ClockSkew = TimeSpan.Zero, // 與驗證邏輯一致，不允許時間誤差
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("APIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEY"))
+                    ClockSkew = TimeSpan.Zero,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("APIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEYAPIMWEB_KEY"))
                 };
+            });
+
+            // 設定授權政策（區分後台管理員與一般查詢人員）
+            builder.Services.AddAuthorization(options =>
+            {
+                // 只有後台門票才能呼叫的 API 政策
+                options.AddPolicy("AdminOnly", policy =>
+                    policy.RequireClaim("aud", "APIM_ADMIN_PORTAL")
+                          .RequireClaim("scope", "ADMIN:ALL"));
+
+                // 只有 AI Agent / MCP 查詢履歷能呼叫的 API 政策
+                options.AddPolicy("McpQueryOnly", policy =>
+                    policy.RequireClaim("aud", "MCP_GATEWAY")
+                          .RequireClaim("scope", "HISTORY:READ"));
             });
 
             var app = builder.Build();

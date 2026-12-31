@@ -53,13 +53,33 @@ namespace APIM_WEBAPI.Models
         }
         public string Pbc_GET_LOGIN_INFO_SQL(input_Param param)
         {
-            string Lv_sSQL = $@"SELECT A.EMPNO, A.NAME
+            string Lv_sSQL = $@"SELECT A.EMPNO, 
+                                       A.NAME,
+                                       CASE WHEN B.EMPNO IS NOT NULL THEN 'Y' ELSE 'N' END AS IS_ADMIN
                                   FROM CENTRAL_SJ.PS_EMPLOYEE_ALL A
-                                  JOIN APIM.APIM_ADMINS B
+                                  LEFT JOIN APIM.APIM_ADMINS B
                                     ON A.EMPNO = B.EMPNO
-                                 WHERE A.ORG_ID={Gv_sORG_ID}
-                                   AND A.EMPNO='{param.EMPNO}'";
+                                   AND B.STATUS = 'ACTIVE'
+                                 WHERE A.ORG_ID = {Gv_sORG_ID}
+                                   AND A.EMPNO = '{param.EMPNO}'
+                                   AND A.LEV_DATE IS NULL";
             return Lv_sSQL;
+        }
+
+        /// <summary>
+        /// 【取得員工在職/離職狀態（換發 Token 專用）】
+        /// </summary>
+        /// <param name="empNo"></param>
+        /// <returns></returns>
+        public bool Pbc_IS_EMPLOYEE_ACTIVE(string EMPNO)
+        {
+            string Lv_sSQL = $@"SELECT COUNT(1) 
+                                  FROM CENTRAL_SJ.PS_EMPLOYEE_ALL 
+                                 WHERE ORG_ID = {Gv_sORG_ID} 
+                                   AND EMPNO = '{EMPNO}' 
+                                   AND LEV_DATE IS NULL";
+            string Lv_count = GetSingleDATA_WEB_MySQL(Lv_sSQL);
+            return int.TryParse(Lv_count, out int count) && count > 0;
         }
 
         /// <summary>
