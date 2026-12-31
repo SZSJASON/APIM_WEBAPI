@@ -92,12 +92,12 @@ namespace APIM_WEBAPI
             builder.Services.AddAuthorization(options =>
             {
                 // 只有後台門票才能呼叫的 API 政策
-                options.AddPolicy("AdminOnly", policy =>
+                options.AddPolicy("ADMINONLY", policy =>
                     policy.RequireClaim("aud", "APIM_ADMIN_PORTAL")
                           .RequireClaim("scope", "ADMIN:ALL"));
 
                 // 只有 AI Agent / MCP 查詢履歷能呼叫的 API 政策
-                options.AddPolicy("McpQueryOnly", policy =>
+                options.AddPolicy("MCPQUERYONLY", policy =>
                     policy.RequireClaim("aud", "MCP_GATEWAY")
                           .RequireClaim("scope", "HISTORY:READ"));
             });

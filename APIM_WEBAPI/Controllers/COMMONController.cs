@@ -498,7 +498,7 @@ namespace APIM_WEBAPI.Controllers
         /// <param name="param">查詢條件參數</param>
         /// <returns>後台管理人員清單 JSON</returns>
         [HttpGet("[action]")]
-        [Authorize(Policy = "AdminOnly")] //限制只有持有後台管理員門票才能查詢名單
+        [Authorize(Policy = "ADMINONLY")] //限制只有持有後台管理員門票才能查詢名單
         public IActionResult API_GET_ADMINS_DATA([FromQuery] input_Param param)
         {
             try
@@ -524,7 +524,7 @@ namespace APIM_WEBAPI.Controllers
         /// </summary>
         /// <returns>執行結果 JSON</returns>
         [HttpPost("[action]")]
-        [Authorize(Policy = "AdminOnly")] //限制只有持有後台管理員門票才能查詢名單
+        [Authorize(Policy = "ADMINONLY")] //限制只有持有後台管理員門票才能查詢名單
         public IActionResult API_INSERT_ADMINS_DATA([FromBody] input_Param param)
         {
             try
@@ -550,7 +550,7 @@ namespace APIM_WEBAPI.Controllers
         /// </summary>
         /// <returns>執行結果 JSON</returns>
         [HttpPost("[action]")]
-        [Authorize(Policy = "AdminOnly")] //限制只有持有後台管理員門票才能查詢名單
+        [Authorize(Policy = "ADMINONLY")] //限制只有持有後台管理員門票才能查詢名單
         public IActionResult API_UPDATE_ADMINS_DATA([FromBody] input_Param param)
         {
             try
